@@ -36,7 +36,7 @@ except ImportError:
     requests = None
 
 
-SCRIPT_VERSION = "2026-10-24.r1"
+SCRIPT_VERSION = "2026-11-30.r1"
 APPID = "wxdb3c0e388702f785"
 HOST = "discount.wxpapp.wechatpay.cn"
 BASE = f"https://{HOST}"
@@ -302,12 +302,27 @@ def run_account(entry: YYBEntry, index: int) -> tuple[bool, List[str]]:
     data = result.get("data") or {}
     items = data.get("coupon_items") or []
     exposure_token = str(data.get("exposure_token") or "")
-    pending = [item for item in items if item.get("is_claimed") is not True]
+    # 每日券同一实名只能领一份：同一实名的另一个微信当天领过后，本账号的券只带
+    # is_claimed_by_other_uin=true、没有 coupon_info，领不了，单独计数，不当作待领券。
+    by_other = [
+        item
+        for item in items
+        if item.get("is_claimed") is not True and item.get("is_claimed_by_other_uin") is True
+    ]
+    pending = [
+        item
+        for item in items
+        if item.get("is_claimed") is not True and item.get("is_claimed_by_other_uin") is not True
+    ]
     if pending and not exposure_token:
         return False, [f"{prefix} 拉券返回缺少 exposure_token，已停止领取"]
-    claimed = len(items) - len(pending)
+    claimed = len(items) - len(pending) - len(by_other)
+    other_note = f"{len(by_other)} 张已由同一实名的其他微信领取" if by_other else ""
     if not pending:
-        return True, [f"{prefix} 今日已领 {claimed} 张 · 暂无可领券"]
+        if by_other and not claimed:
+            return True, [f"{prefix} 今日券已由同一实名的其他微信领取 · 本账号暂无可领券"]
+        note = f" · {other_note}" if other_note else ""
+        return True, [f"{prefix} 今日已领 {claimed} 张{note} · 暂无可领券"]
 
     got = []
     failed = []
@@ -343,6 +358,8 @@ def run_account(entry: YYBEntry, index: int) -> tuple[bool, List[str]]:
         parts.append(f"失败 {len(failed)} 张")
     if claimed:
         parts.append(f"另有 {claimed} 张今日已领")
+    if other_note:
+        parts.append(other_note)
     return not failed, [f"{prefix} " + " · ".join(parts)]
 
 
