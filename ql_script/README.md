@@ -89,6 +89,7 @@ YYB_SERVER = 地址@账号ID
 - 服务启用协议鉴权时，配置 `YYB_API_KEY` 或 `YYB_PROTOCOL_TOKEN`（二选一）。
 - 林里、笔笔省、名创优品调用 `POST /wxapp/getCode`（兼容 `/wx/code`），一次性 `wx.login` code 不落盘、不打印。
 - `LINLI_STORE_ID` 是企迈门店 ID（例如 `212501`），`LINLI_ACTIVITY_ID` 是签到活动 ID；`wx.login` code 无法推导这两个值，必须从林里签到页请求中抓取。
+- 笔笔省每日券同一实名只能领一份：几个微信是同一实名时，先运行的账号领到，其余账号显示「今日券已由同一实名的其他微信领取」，不算失败。
 - 依赖：`requests`；林里、名创优品另需 `pycryptodome`。
 
 本地离线验证：
