@@ -10,6 +10,7 @@ tag: 微信小程序
 环境变量：
   YYB_SERVER   取码服务，格式：地址@账号ref（多账号换行）
   YYB_API_KEY  可选，取码服务 Bearer Token
+  BIBISHENG_ACCOUNTS  可选，只运行这些账号ref（逗号分隔，如 1,2）；不设则运行 YYB_SERVER 全部账号
 
 链路：YYB getCode -> GET /txbbs-user/user/login (jscode) -> Session-Token
       -> 拉取天天领券列表 -> 领取每日免费券
@@ -36,7 +37,7 @@ except ImportError:
     requests = None
 
 
-SCRIPT_VERSION = "2026-11-30.r1"
+SCRIPT_VERSION = "2026-11-30.r2"
 APPID = "wxdb3c0e388702f785"
 HOST = "discount.wxpapp.wechatpay.cn"
 BASE = f"https://{HOST}"
@@ -74,6 +75,22 @@ def parse_yyb_entries(raw: Optional[str] = None) -> List[YYBEntry]:
             endpoint = "http://" + endpoint
         entries.append(YYBEntry(endpoint, ref))
     return entries
+
+
+def select_entries(
+    entries: List[YYBEntry], raw: Optional[str] = None
+) -> tuple[List[YYBEntry], int]:
+    """YYB_SERVER 由几个小程序脚本共用，用 BIBISHENG_ACCOUNTS 只让笔笔省跑其中几个账号。
+
+    返回（要运行的账号，指定了但 YYB_SERVER 里没有的账号个数）；不设或为空时全部运行。
+    """
+    raw = os.getenv("BIBISHENG_ACCOUNTS", "") if raw is None else raw
+    wanted = raw.replace("，", " ").replace(",", " ").split()
+    if not wanted:
+        return entries, 0
+    known = {entry.ref for entry in entries}
+    selected = [entry for entry in entries if entry.ref in wanted]
+    return selected, len({ref for ref in wanted if ref not in known})
 
 
 def mask_entry(entry: YYBEntry) -> str:
@@ -368,6 +385,15 @@ def main() -> int:
     if not entries:
         print("未配置 YYB_SERVER（格式：地址@账号ref，多账号换行）")
         return 1
+    total = len(entries)
+    entries, unknown = select_entries(entries)
+    if unknown:
+        print(f"BIBISHENG_ACCOUNTS 里有 {unknown} 个账号不在 YYB_SERVER 中，已忽略")
+    if not entries:
+        print("BIBISHENG_ACCOUNTS 指定的账号都不在 YYB_SERVER 中，没有可运行的账号")
+        return 1
+    if len(entries) != total:
+        print(f"按 BIBISHENG_ACCOUNTS 运行其中 {len(entries)} 个账号（YYB_SERVER 共 {total} 个）")
     lines = []
     ok_flags = []
     for index, entry in enumerate(entries, 1):
