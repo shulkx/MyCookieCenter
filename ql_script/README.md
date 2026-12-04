@@ -202,6 +202,8 @@ python -m py_compile ql_script/linli.py ql_script/bibisheng.py ql_script/miniso.
 - `WEREAD_TASKS`：只跑列出的任务，取值 `claim`（阅读领卡）、`flip`（翻牌）、`free`（限免入架），逗号分隔；不设则按脚本顶部 `CONFIG` 的开关运行。
 - `WEREAD_TASKS_<vid>`：单独设置某个账号，写法同上，优先于 `WEREAD_TASKS`。例如 `WEREAD_TASKS_12345678` 设为 `claim,flip`，这个账号就不再领限免书，但多账号时它仍会给其他账号助力领书。
 
+限免助力：每个助力号每周只能帮 1 本，每个账号每期最多领 2 本。`WEREAD_AUTH` 里的其他账号会自动当助力号；`WEREAD_HELPER_AUTH` 里的小号与它们合并使用，按 vid 去重。想每周 2 本都自动领，一个账号需要 2 个助力号。
+
 ---
 
 ## 📊 微信读书风格通知预览
