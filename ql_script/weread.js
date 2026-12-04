@@ -1315,6 +1315,10 @@ async function runFreeTask(auth, helperAuth) {
                 let data = decode(res.body);
                 if (data?.vol) currentVol = data.vol;
                 if (data?.timestamp) freeTimestamp = data.timestamp;
+                // sn 是和本次响应的 timestamp 一起签名的（隔秒重拉，同一本书 sn 全变）。
+                // 每本书必须带上取到 sn 那次的 timestamp，不能用最后一个列表的；
+                // 否则几个列表跨了整秒，领书链接签名对不上，官方返回 -2057。
+                let listTs = data?.timestamp || freeTimestamp;
                 let rawList = data?.books || data?.data || data?.items || [];
                 rawList.forEach(b => {
                     let bInfo = b.bookInfo || b.book || b;
@@ -1363,6 +1367,7 @@ async function runFreeTask(auth, helperAuth) {
                                 deepLink,
                                 v,
                                 sn,
+                                ts: listTs,
                                 price: priceInCoins,
                                 newRating,
                                 newRatingCount,
@@ -1373,7 +1378,7 @@ async function runFreeTask(auth, helperAuth) {
                             let exist = booksMap.get(bid);
                             if (received === 1) exist.received = 1;
                             if (!exist.v && v) exist.v = v;
-                            if (!exist.sn && sn) exist.sn = sn;
+                            if (!exist.sn && sn) { exist.sn = sn; exist.ts = listTs; }
                             if (priceInCoins > exist.price) exist.price = priceInCoins;
                             if (newRating > exist.newRating) exist.newRating = newRating;
                             if (newRatingCount > exist.newRatingCount) exist.newRatingCount = newRatingCount;
@@ -1792,11 +1797,11 @@ async function runFreeTask(auth, helperAuth) {
                     }
                 }
 
-                let actUrl = `https://weread.qq.com/book-detail/api/activities?type=1&senderVid=${auth.vid}&v=${b.v}&wtype=shareOneGetOne2&scene=freeBooks&timestamp=${freeTimestamp}&sn=${b.sn}&vol=${currentVol}&platform=ios_html`;
+                let actUrl = `https://weread.qq.com/book-detail/api/activities?type=1&senderVid=${auth.vid}&v=${b.v}&wtype=shareOneGetOne2&scene=freeBooks&timestamp=${b.ts || freeTimestamp}&sn=${b.sn}&vol=${currentVol}&platform=ios_html`;
                 let cookieStr = curHelper.rawCookie || `wr_vid=${helperVid}; wr_skey=${helperSkey};` + (curHelper.wrRt ? ` wr_rt=${curHelper.wrRt};` : "") + ` wr_loggedIn=1;`;
                 let actHeaders = {
                     "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 26_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 MicroMessenger/8.0.78(0x18004e31) NetType/WIFI Language/zh_CN",
-                    "Referer": `https://weread.qq.com/book-detail?type=1&senderVid=${auth.vid}&v=${b.v}&wtype=shareOneGetOne2&scene=freeBooks&timestamp=${freeTimestamp}&sn=${b.sn}&vol=${currentVol}`,
+                    "Referer": `https://weread.qq.com/book-detail?type=1&senderVid=${auth.vid}&v=${b.v}&wtype=shareOneGetOne2&scene=freeBooks&timestamp=${b.ts || freeTimestamp}&sn=${b.sn}&vol=${currentVol}`,
                     "Cookie": cookieStr
                 };
 
@@ -1922,7 +1927,7 @@ async function runFreeTask(auth, helperAuth) {
             let unaddedCandidates = candidates.filter(c => !result.addedBooks.includes(`《${c.title}》`));
             let unaddedToLink = unaddedCandidates.slice(0, remainingNeeded);
             unaddedToLink.forEach(b => {
-                let link = `https://weread.qq.com/book-detail?type=1&senderVid=${auth.vid}&v=${b.v}&wtype=shareOneGetOne2&scene=freeBooks&timestamp=${freeTimestamp}&sn=${b.sn}&vol=${currentVol}`;
+                let link = `https://weread.qq.com/book-detail?type=1&senderVid=${auth.vid}&v=${b.v}&wtype=shareOneGetOne2&scene=freeBooks&timestamp=${b.ts || freeTimestamp}&sn=${b.sn}&vol=${currentVol}`;
                 result.unclaimedBooks.push({ title: b.title, url: link });
             });
         }
@@ -1945,7 +1950,7 @@ async function runFreeTask(auth, helperAuth) {
     } else {
         // 未配置小号时的优雅直达：收集官方真实签名的微信一键直达卡片链接
         targetBooks.forEach(b => {
-            let link = `https://weread.qq.com/book-detail?type=1&senderVid=${auth.vid}&v=${b.v}&wtype=shareOneGetOne2&scene=freeBooks&timestamp=${freeTimestamp}&sn=${b.sn}&vol=${currentVol}`;
+            let link = `https://weread.qq.com/book-detail?type=1&senderVid=${auth.vid}&v=${b.v}&wtype=shareOneGetOne2&scene=freeBooks&timestamp=${b.ts || freeTimestamp}&sn=${b.sn}&vol=${currentVol}`;
             result.unclaimedBooks.push({ title: b.title, url: link });
         });
         result.success = true;
