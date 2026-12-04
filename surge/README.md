@@ -112,7 +112,7 @@ SessionKey 可省略，多账号换行或用 `&` 分隔。模块不会自动同�
 | `boxjs/DaiDaiPanel.boxjs.json` | 增加「中国联通 · 青龙凭据」入口 |
 | `ql_script/unicom_daily.py` | 登录失败时输出真实原因；所有账号都登录失败时以退出码 1 结束，面板显示失败 |
 | `ql_script/bibisheng.py` | 同一实名的其他微信已领今日券时不算失败；新增 `BIBISHENG_ACCOUNTS`，只运行指定账号 |
-| `ql_script/weread.js` | 新增 `WEREAD_TASKS_<vid>`，按账号单独设置任务 |
+| `ql_script/weread.js` | 新增 `WEREAD_TASKS_<vid>`，按账号单独设置任务；限免领书链接改用与 `sn` 同一次响应的 `timestamp`，修复助力大量返回 `-2057` |
 | `ql_script/README.md` | 笔笔省、微信读书新增内容的说明 |
 
 不修改 Loon 插件：原仓库的 Loon 插件从原仓库 `main` 加载脚本，fork 中的修改对 Loon 不起作用。因此在 `surge` 分支运行 `npm run verify` 会报 `weread_cookie.js` 的 `?v=` 过期和插件日期两项，属正常现象；CI 只在 `main` 上运行。
