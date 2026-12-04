@@ -198,6 +198,10 @@ python -m py_compile ql_script/linli.py ql_script/bibisheng.py ql_script/miniso.
   或简写：`vid#skey#refreshToken#deviceId`
 > **💡 脱机自愈**：只要包含 `refreshToken` 与 `deviceId`，脚本内置 S-box 引擎在 skey 过期时自动静默换发，永久脱机免重新抓包。
 
+可选任务开关：
+- `WEREAD_TASKS`：只跑列出的任务，取值 `claim`（阅读领卡）、`flip`（翻牌）、`free`（限免入架），逗号分隔；不设则按脚本顶部 `CONFIG` 的开关运行。
+- `WEREAD_TASKS_<vid>`：单独设置某个账号，写法同上，优先于 `WEREAD_TASKS`。例如 `WEREAD_TASKS_12345678` 设为 `claim,flip`，这个账号就不再领限免书，但多账号时它仍会给其他账号助力领书。
+
 ---
 
 ## 📊 微信读书风格通知预览

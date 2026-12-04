@@ -32,6 +32,9 @@
      - "hot": 热门畅销。专挑在读/评价人数过千的高分畅销书，无视价格高低
   4. WEREAD_EXCLUDE_KEYWORDS (选填·排除关键词)：
      - 多个关键词用 | 或逗号隔开，书名包含则自动跳过（例如 "套装|白话版|卷全|全译|真题" 可过滤大部头古籍）
+  5. WEREAD_TASKS / WEREAD_TASKS_<vid> (选填·任务开关)：
+     - 只跑列出的任务：claim (阅读领卡)、flip (翻牌)、free (限免入架)，逗号分隔，设了就替代下方三个 ENABLE_ 开关
+     - WEREAD_TASKS_<vid> 只管这一个账号，优先于 WEREAD_TASKS（例如 WEREAD_TASKS_12345678 = claim,flip 让该账号不领限免书，但仍给其他账号助力）
 - 各功能开关直接在下方的 CONFIG 对象中修改 true 或 false，无需在面板配复杂环境变量！
 ================================================================================
 */
@@ -2050,22 +2053,32 @@ async function main() {
         let vidMask = (auth.vid ? String(auth.vid).slice(0, 4) + '****' : `账号${i + 1}`);
         $.log(`\n=================== 正在处理账号 [${vidMask}] ===================`);
 
+        // 按账号单独设置任务：WEREAD_TASKS_<vid>，写法同 WEREAD_TASKS，设了就以它为准。
+        // 只决定这个账号自己跑哪些任务；关掉 free 的账号仍会作为助力号帮其他账号领书。
+        let accTasks = (typeof process !== "undefined" && auth.vid) ? process.env[`WEREAD_TASKS_${auth.vid}`] : null;
+        const doClaim = accTasks ? accTasks.includes("claim") : canClaim;
+        const doFlip = accTasks ? accTasks.includes("flip") : canFlip;
+        const doFree = accTasks ? accTasks.includes("free") : canFree;
+        if (accTasks) {
+            $.log(`⚙️ 本账号单独设置 (WEREAD_TASKS_<vid>): [阅读领卡: ${doClaim ? '执行' : '跳过'}] [翻牌抽奖: ${doFlip ? '执行' : '跳过'}] [限免入架: ${doFree ? '执行' : '跳过'}]`);
+        }
+
         let resClaim = null;
         let resFlip = null;
         let resFree = null;
 
         // 任务 1: 每日阅读签到领卡
-        if (canClaim) {
+        if (doClaim) {
             resClaim = await runClaimTask(auth);
         }
 
         // 任务 2: 周二翻牌游戏
-        if (canFlip) {
+        if (doFlip) {
             resFlip = await runFlipTask(auth);
         }
 
         // 任务 3: 周五限免图书入架 (支持多小号轮替助力)
-        if (canFree) {
+        if (doFree) {
             let helpers = getHelperAuthList();
             if (!helpers.length && accounts.length > 1) {
                 helpers = accounts.filter((_, idx) => idx !== i);
@@ -2086,7 +2099,7 @@ async function main() {
         let flipText = resFlip?.details || "今日无可用翻牌次数";
 
         let freeText = "";
-        if (canFree && resFree) {
+        if (doFree && resFree) {
             if (resFree.addedBooks && resFree.addedBooks.length >= 2) {
                 freeText = `本周已领图书: ${resFree.addedBooks.join(', ')}`;
             } else if (resFree.addedBooks && resFree.addedBooks.length > 0) {
@@ -2105,17 +2118,17 @@ async function main() {
         }
 
         let bullets = [];
-        if (canClaim && resClaim) {
+        if (doClaim && resClaim) {
             bullets.push(`• 阅读达标领卡: ${claimText}`);
         }
 
         // 仅在周二翻牌当天 (或 forceRun 强制执行) 时才在通知中显示翻牌任务
-        if (canFlip && resFlip) {
+        if (doFlip && resFlip) {
             bullets.push(`• 翻牌抽奖游戏: ${flipText}`);
         }
 
         // 仅在周五限免当天 (或 forceRun 强制执行) 时才在通知中显示限免入架任务
-        if (canFree && resFree) {
+        if (doFree && resFree) {
             bullets.push(`• 限免好书入架: ${freeText}`);
         }
 
