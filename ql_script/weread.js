@@ -22,6 +22,7 @@
      - 官方规则：每个小号每周限助力 1 本；主号每周最多领 2 本。
      - 升级特性：支持多小号轮替助力！支持填入 2 个或更多小号（用换行或 & 分隔，亦支持 JSON 数组）。
        配置 2 个小号即可实现每周 2 本限免大作 100% 全自动秒级入架！
+     - WEREAD_AUTH 里有多个账号时，其他账号也会自动当助力号，和这里的小号合并使用（按 vid 去重）。
      - 支持格式 1：微信直接打开 weread.qq.com 抓取的整串 Cookie (包含 wr_vid 与 wr_skey)
      - 支持格式 2：单行极简格式「小号VID#小号SKEY」 (如 935919483#aKemof5X)
      - 支持格式 3：标准 JSON 凭据 (亦支持脱机换票)
@@ -2084,9 +2085,16 @@ async function main() {
 
         // 任务 3: 周五限免图书入架 (支持多小号轮替助力)
         if (doFree) {
-            let helpers = getHelperAuthList();
-            if (!helpers.length && accounts.length > 1) {
-                helpers = accounts.filter((_, idx) => idx !== i);
+            // 助力号 = WEREAD_AUTH 里的其他账号 + WEREAD_HELPER_AUTH 里的小号，按 vid 去重。
+            // 以前配了 WEREAD_HELPER_AUTH 就不再用其他主账号助力，加一个小号反而少一个助力号。
+            // 主账号排在前面：它们带 refreshToken，能脱机换票，比只有 Cookie 的小号可靠。
+            let helpers = [];
+            let helperVids = new Set([String(auth.vid || "")]);
+            for (let h of [...accounts.filter((_, idx) => idx !== i), ...getHelperAuthList()]) {
+                let hv = String(h.vid || h.wrVid || "");
+                if (!hv || helperVids.has(hv)) continue;
+                helperVids.add(hv);
+                helpers.push(h);
             }
             resFree = await runFreeTask(auth, helpers);
         }
