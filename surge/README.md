@@ -97,10 +97,35 @@ SessionKey 可省略，多账号换行或用 `&` 分隔。模块不会自动同�
 
 ## 与原仓库的差异
 
-`surge` 分支在原仓库 `main` 之上增加：
+`main` 分支与原仓库保持一致；`surge` 分支在 `main` 之上只放下面这些修改，不向原仓库提 PR。
 
-- 本目录的 Surge 模块。
-- 中国联通抓取脚本 `scripts/tools/unicom/`，以及 `boxjs/DaiDaiPanel.boxjs.json` 中的「中国联通 · 青龙凭据」入口。
-- 修复 `scripts/weread/weread_cookie.js`：删除导致 Surge/Loon 语法错误的 `export` 行；未抓全时也发通知；切换账号时不再把两个账号的凭据拼在一起。
+新增的目录（原仓库没有，同步时不会冲突）：
 
-`main` 分支与原仓库保持一致，可以直接用 GitHub 的「Sync fork」同步；之后把 `surge` 分支 rebase 到新的 `main` 上，并重新计算模块中的 `?v=` 参数。
+- `surge/`：本目录的 Surge 模块。
+- `scripts/tools/unicom/`：中国联通凭据抓取脚本及测试，运行 `node --test scripts/tools/unicom/unicom.cookie.test.cjs`。
+
+修改的原仓库文件：
+
+| 文件 | 修改 |
+|---|---|
+| `scripts/weread/weread_cookie.js` | 删除导致 Surge/Loon 语法错误的 `export` 行；未抓全时也发通知；切换账号时不再把两个账号的凭据拼在一起 |
+| `boxjs/DaiDaiPanel.boxjs.json` | 增加「中国联通 · 青龙凭据」入口 |
+| `ql_script/unicom_daily.py` | 登录失败时输出真实原因；所有账号都登录失败时以退出码 1 结束，面板显示失败 |
+| `ql_script/bibisheng.py` | 同一实名的其他微信已领今日券时不算失败；新增 `BIBISHENG_ACCOUNTS`，只运行指定账号 |
+| `ql_script/weread.js` | 新增 `WEREAD_TASKS_<vid>`，按账号单独设置任务 |
+| `ql_script/README.md` | 笔笔省、微信读书新增内容的说明 |
+
+不修改 Loon 插件：原仓库的 Loon 插件从原仓库 `main` 加载脚本，fork 中的修改对 Loon 不起作用。因此在 `surge` 分支运行 `npm run verify` 会报 `weread_cookie.js` 的 `?v=` 过期和插件日期两项，属正常现象；CI 只在 `main` 上运行。
+
+同步原仓库：
+
+1. 用 GitHub「Sync fork」或在本地把 `main` 快进到原仓库 `main`。
+2. 备份 `surge` 后 rebase 到新的 `main`，再 `git push --force-with-lease origin surge`。
+3. 对照上表逐条检查：原仓库已做了同样修改的，删掉对应提交并从表中移除。
+4. 核对本目录模块中的 `?v=`（脚本内容统一为 LF 换行后 SHA-256 的前 8 位），然后在面板拉取一次订阅。
+
+新增修改时：
+
+- 优先新增文件或加环境变量开关，少改原仓库已有逻辑；不改原仓库 README 的表格和 Loon 插件。
+- 与原仓库脚本无关的新脚本放到单独的仓库，不放进本 fork。
+- 每加一项修改，在上表补一行。
